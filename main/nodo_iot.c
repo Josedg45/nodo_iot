@@ -1,0 +1,74 @@
+#include "esp_log.h"
+#include "esp_random.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/task.h"
+
+static const char *TAG = "node";
+
+typedef struct {
+    uint32_t seq;
+    float temperature;
+} reading_t;
+
+static QueueHandle_t reading_queue;
+
+static void sensor_task(void *arg)
+{
+    uint32_t count = 0;
+
+    while (1) {
+        reading_t reading;
+
+        reading.seq = count;
+        uint32_t random_value = esp_random();
+        reading.temperature = (random_value % 100) / 10.0f + 20; // Simulated value: 20.0 to 29.9 C
+
+        if (xQueueSend(reading_queue, &reading, 0) != pdPASS) {
+            ESP_LOGW(TAG, "Reading lost: seq=%lu (queue full)", (unsigned long)reading.seq);
+        }
+
+        vTaskDelay(pdMS_TO_TICKS(5000));
+        count++;
+    }
+}
+
+static void output_task(void *arg)
+{
+    reading_t reading;
+
+    while (1) {
+        BaseType_t ok = xQueueReceive(reading_queue, &reading, portMAX_DELAY);
+        if (ok == pdPASS) {
+            ESP_LOGI(TAG, "Reading received: seq=%lu, temperature=%.1f", reading.seq, reading.temperature);
+        } else {
+            ESP_LOGW(TAG, "Failed to receive reading from queue");
+        }
+    }
+}
+
+static void check_task_created(BaseType_t ok, const char *task_name)
+{
+    if (ok != pdPASS) {
+        ESP_LOGE(TAG, "Failed to create %s", task_name);
+    } else {
+        ESP_LOGI(TAG, "%s created successfully", task_name);
+    }
+}
+
+void app_main(void)
+{
+    ESP_LOGI(TAG, "Starting nodo_iot application...");
+
+    reading_queue = xQueueCreate(5, sizeof(reading_t));
+    if (reading_queue == NULL) {
+        ESP_LOGE(TAG, "Failed to create queue");
+        return;
+    }
+
+    BaseType_t ok = xTaskCreate(sensor_task, "sensor_task", 4096, NULL, 5, NULL);
+    check_task_created(ok, "sensor_task");
+
+    ok = xTaskCreate(output_task, "output_task", 4096, NULL, 4, NULL);
+    check_task_created(ok, "output_task");
+}
