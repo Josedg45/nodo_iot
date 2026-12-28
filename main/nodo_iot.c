@@ -117,13 +117,39 @@ static void wifi_init_sta(void)
     ESP_ERROR_CHECK(esp_wifi_start());
 }
 
+static void mqtt_event_handler(void *arg, esp_event_base_t event_base, int32_t event_id, void *event_data)
+{
+    switch (event_id) {
+        case MQTT_EVENT_CONNECTED:
+            ESP_LOGI(TAG, "MQTT connected");
+            esp_mqtt_client_publish(mqtt_client, "home/esp32-01/status", "online", 0, 1, 1);
+            break;
+        case MQTT_EVENT_DISCONNECTED:
+            ESP_LOGW(TAG, "MQTT disconnected");
+            break;
+        case MQTT_EVENT_PUBLISHED:
+            ESP_LOGI(TAG, "MQTT message published");
+            break;
+        default:
+            ESP_LOGI(TAG, "MQTT event id: %ld", event_id);
+            break;
+    }
+}
+
 static void mqtt_start(void)
 {
     esp_mqtt_client_config_t mqtt_cfg = {
         .broker.address.uri = CONFIG_NODE_MQTT_URI,
+        .session.last_will.topic = "home/esp32-01/status",
+        .session.last_will.msg = "offline",
+        .session.last_will.qos = 1,
+        .session.last_will.retain = 1,
+        .session.keepalive = 15,
     };
 
     mqtt_client = esp_mqtt_client_init(&mqtt_cfg);
+    ESP_ERROR_CHECK(esp_mqtt_client_register_event(mqtt_client, ESP_EVENT_ANY_ID, mqtt_event_handler, NULL));
+    ESP_LOGI(TAG, "Starting MQTT client...");
     ESP_ERROR_CHECK(esp_mqtt_client_start(mqtt_client));
 }
 
