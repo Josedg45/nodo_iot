@@ -3,6 +3,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
+#include "nvs_flash.h"
+#include "esp_netif.h"
+#include "esp_event.h"
 
 static const char *TAG = "node";
 
@@ -56,9 +59,18 @@ static void check_task_created(BaseType_t ok, const char *task_name)
     }
 }
 
+static void init_system(void)
+{
+    ESP_ERROR_CHECK(nvs_flash_init());
+    ESP_ERROR_CHECK(esp_netif_init());
+    ESP_ERROR_CHECK(esp_event_loop_create_default());
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "Starting nodo_iot application...");
+    
+    init_system();
 
     reading_queue = xQueueCreate(5, sizeof(reading_t));
     if (reading_queue == NULL) {
