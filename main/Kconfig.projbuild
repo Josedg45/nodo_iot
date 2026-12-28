@@ -1,0 +1,10 @@
+menu "Node settings"
+
+    config NODE_WIFI_SSID
+        string "WiFi SSID"
+        default "YourSSID"
+    config NODE_WIFI_PASSWORD
+        string "WiFi Password"
+        default "YourPassword"
+
+endmenu
