@@ -9,12 +9,15 @@
 #include "esp_wifi.h"
 #include "mqtt_client.h"
 #include "stdio.h"
+#include "esp_netif_sntp.h"
+#include "time.h"
 
 static const char *TAG = "node";
 
 typedef struct {
     uint32_t seq;
     float temperature;
+    int64_t timestamp;
 } reading_t;
 
 static QueueHandle_t reading_queue;
@@ -28,6 +31,7 @@ static void sensor_task(void *arg)
         reading_t reading;
 
         reading.seq = count;
+        reading.timestamp = time(NULL);
         uint32_t random_value = esp_random();
         reading.temperature = (random_value % 100) / 10.0f + 20; // Simulated value: 20.0 to 29.9 C
 
@@ -49,8 +53,8 @@ static void output_task(void *arg)
         if (ok == pdPASS) {
             char payload[128];
             snprintf(payload, sizeof(payload),
-                     "{\"seq\": %lu, \"temperature_c\": %.1f}",
-                     (unsigned long)reading.seq, reading.temperature);
+                     "{\"seq\": %lu, \"temperature_c\": %.1f, \"ts\": %lld}",
+                     (unsigned long)reading.seq, reading.temperature, reading.timestamp);
 
             int msg_id = esp_mqtt_client_publish(mqtt_client, "home/esp32-01/readings", payload, 0, 1, 0);
 
@@ -92,6 +96,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
         ESP_LOGI(TAG, "Got IP: " IPSTR, IP2STR(&event->ip_info.ip));
+        esp_netif_sntp_start();
     }
 }
 
@@ -153,6 +158,15 @@ static void mqtt_start(void)
     ESP_ERROR_CHECK(esp_mqtt_client_start(mqtt_client));
 }
 
+
+static void time_sync_start(void)
+{
+    ESP_LOGI(TAG, "Starting time sync");
+    esp_sntp_config_t sntp_cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
+    sntp_cfg.start = false;
+    ESP_ERROR_CHECK(esp_netif_sntp_init(&sntp_cfg));
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "Starting nodo_iot application...");
@@ -161,7 +175,7 @@ void app_main(void)
 
     ESP_LOGI(TAG, "WiFi SSID: %s", CONFIG_NODE_WIFI_SSID);
     wifi_init_sta();
-
+    time_sync_start();
     mqtt_start();
 
     reading_queue = xQueueCreate(5, sizeof(reading_t));
