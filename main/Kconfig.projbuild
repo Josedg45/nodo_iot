@@ -6,5 +6,8 @@ menu "Node settings"
     config NODE_WIFI_PASSWORD
         string "WiFi Password"
         default "YourPassword"
+    config NODE_MQTT_URI
+        string "MQTT Broker URI"
+        default "mqtt://broker.hivemq.com"
 
 endmenu

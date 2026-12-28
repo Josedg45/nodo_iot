@@ -7,6 +7,8 @@
 #include "esp_netif.h"
 #include "esp_event.h"
 #include "esp_wifi.h"
+#include "mqtt_client.h"
+#include "stdio.h"
 
 static const char *TAG = "node";
 
@@ -16,6 +18,7 @@ typedef struct {
 } reading_t;
 
 static QueueHandle_t reading_queue;
+static esp_mqtt_client_handle_t mqtt_client;
 
 static void sensor_task(void *arg)
 {
@@ -44,9 +47,18 @@ static void output_task(void *arg)
     while (1) {
         BaseType_t ok = xQueueReceive(reading_queue, &reading, portMAX_DELAY);
         if (ok == pdPASS) {
-            ESP_LOGI(TAG, "Reading received: seq=%lu, temperature=%.1f", reading.seq, reading.temperature);
-        } else {
-            ESP_LOGW(TAG, "Failed to receive reading from queue");
+            char payload[128];
+            snprintf(payload, sizeof(payload),
+                     "{\"seq\": %lu, \"temperature_c\": %.1f}",
+                     (unsigned long)reading.seq, reading.temperature);
+
+            int msg_id = esp_mqtt_client_publish(mqtt_client, "home/esp32-01/readings", payload, 0, 1, 0);
+
+            if (msg_id >= 0) {
+                ESP_LOGI(TAG, "Queued for MQTT: %s", payload);
+            } else {
+                ESP_LOGW(TAG, "Failed to publish reading: seq=%lu", (unsigned long)reading.seq);
+            }
         }
     }
 }
@@ -105,6 +117,16 @@ static void wifi_init_sta(void)
     ESP_ERROR_CHECK(esp_wifi_start());
 }
 
+static void mqtt_start(void)
+{
+    esp_mqtt_client_config_t mqtt_cfg = {
+        .broker.address.uri = CONFIG_NODE_MQTT_URI,
+    };
+
+    mqtt_client = esp_mqtt_client_init(&mqtt_cfg);
+    ESP_ERROR_CHECK(esp_mqtt_client_start(mqtt_client));
+}
+
 void app_main(void)
 {
     ESP_LOGI(TAG, "Starting nodo_iot application...");
@@ -113,6 +135,8 @@ void app_main(void)
 
     ESP_LOGI(TAG, "WiFi SSID: %s", CONFIG_NODE_WIFI_SSID);
     wifi_init_sta();
+
+    mqtt_start();
 
     reading_queue = xQueueCreate(5, sizeof(reading_t));
     if (reading_queue == NULL) {
