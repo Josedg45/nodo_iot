@@ -11,6 +11,7 @@
 #include "stdio.h"
 #include "esp_netif_sntp.h"
 #include "time.h"
+#include "nvs.h"
 
 static const char *TAG = "node";
 
@@ -22,6 +23,7 @@ typedef struct {
 
 static QueueHandle_t reading_queue;
 static esp_mqtt_client_handle_t mqtt_client;
+static uint32_t boot_count = 0;
 
 static void sensor_task(void *arg)
 {
@@ -53,8 +55,9 @@ static void output_task(void *arg)
         if (ok == pdPASS) {
             char payload[128];
             snprintf(payload, sizeof(payload),
-                     "{\"seq\": %lu, \"temperature_c\": %.1f, \"ts\": %lld}",
-                     (unsigned long)reading.seq, reading.temperature, reading.timestamp);
+                "{\"boot\": %lu, \"seq\": %lu, \"temperature_c\": %.1f, \"ts\": %lld}",
+                (unsigned long)boot_count, (unsigned long)reading.seq,
+                reading.temperature, (long long)reading.timestamp);
 
             int msg_id = esp_mqtt_client_publish(mqtt_client, "home/esp32-01/readings", payload, 0, 1, 0);
 
@@ -82,6 +85,42 @@ static void init_system(void)
     ESP_ERROR_CHECK(esp_netif_init());
     ESP_ERROR_CHECK(esp_event_loop_create_default());
     
+}
+
+static void load_boot_count(void)
+{
+    nvs_handle_t handle;
+    esp_err_t err = nvs_open("node", NVS_READWRITE, &handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Error opening NVS: %s", esp_err_to_name(err));
+        return;
+    }
+
+    err = nvs_get_u32(handle, "boot_count", &boot_count);
+    if (err == ESP_ERR_NVS_NOT_FOUND) {
+        boot_count = 0;
+    } else if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Error reading boot count from NVS: %s", esp_err_to_name(err));
+        nvs_close(handle);
+        return;
+    }
+
+    boot_count++;
+    err = nvs_set_u32(handle, "boot_count", boot_count);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Error writing boot count to NVS: %s", esp_err_to_name(err));
+    }
+
+    err = nvs_commit(handle);
+    if (err != ESP_OK) {
+        ESP_LOGE(TAG, "Error committing NVS changes: %s", esp_err_to_name(err));
+    }
+
+    nvs_close(handle);
+
+    ESP_LOGI(TAG, "Boot count: %u", boot_count);
+
+    ESP_LOGI(TAG, "Boot count: %lu", (unsigned long)boot_count);
 }
 
 static void wifi_event_handler(void *arg, esp_event_base_t event_base,
@@ -172,6 +211,8 @@ void app_main(void)
     ESP_LOGI(TAG, "Starting nodo_iot application...");
     
     init_system();
+
+    load_boot_count();
 
     ESP_LOGI(TAG, "WiFi SSID: %s", CONFIG_NODE_WIFI_SSID);
     wifi_init_sta();
