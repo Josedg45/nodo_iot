@@ -18,14 +18,20 @@ def send(reading):
 
         print(f"Failed ({reason}), retrying in {wait} s")
         time.sleep(wait)
-        wait = min(wait * 2, 60)  
+        wait = min(wait * 2, 60)
 
-conn = database.connect()
 
-while True:
-    pending = database.get_pending(conn, 50)
-    for reading in pending:
-        send(reading)
-        database.mark_sent(conn, reading)
-    if not pending:
-        time.sleep(5)
+def main():
+    conn = database.connect()
+
+    while True:
+        pending = database.get_pending(conn, 50)
+        for reading in pending:
+            send(reading)
+            database.mark_sent(conn, reading)
+        if not pending:
+            time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()
