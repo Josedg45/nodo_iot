@@ -55,10 +55,9 @@ void app_main(void)
     ESP_LOGI(TAG, "WiFi SSID: %s", CONFIG_NODE_WIFI_SSID);
     node_wifi_start();
     node_time_init();
-    node_time_start();
     node_mqtt_start();
 
-    reading_queue = xQueueCreate(5, sizeof(reading_t));
+    reading_queue = xQueueCreate(20, sizeof(reading_t));
     if (reading_queue == NULL) {
         ESP_LOGE(TAG, "Failed to create queue");
         return;
