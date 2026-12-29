@@ -28,3 +28,16 @@ def save_reading(conn, device, data):
     cursor = conn.execute(INSERT_READING, values)
     conn.commit()
     return cursor.rowcount == 1
+
+
+SELECT_LATEST = """
+SELECT device, boot, seq, temperature_c, ts
+FROM readings
+ORDER BY boot DESC, seq DESC
+LIMIT ?
+"""
+
+def get_latest(conn, limit):
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(SELECT_LATEST, (limit,)).fetchall()
+    return [dict(row) for row in rows]

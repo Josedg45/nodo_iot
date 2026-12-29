@@ -33,7 +33,9 @@ def on_message(client, userdata, msg):
 
 conn = database.connect()
 
-client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
+client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
+                    client_id="backend",
+                    clean_session=False,)
 client.on_connect = on_connect
 client.on_message = on_message
 
