@@ -9,7 +9,7 @@
 #include "esp_wifi.h"
 #include "mqtt_client.h"
 #include "stdio.h"
-#include "esp_netif_sntp.h"
+#include "node_time.h"
 #include "time.h"
 #include "node_storage.h"
 
@@ -101,7 +101,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
         ESP_LOGI(TAG, "Got IP: " IPSTR, IP2STR(&event->ip_info.ip));
-        esp_netif_sntp_start();
+        node_time_start();
     }
 }
 
@@ -164,13 +164,6 @@ static void mqtt_start(void)
 }
 
 
-static void time_sync_start(void)
-{
-    ESP_LOGI(TAG, "Starting time sync");
-    esp_sntp_config_t sntp_cfg = ESP_NETIF_SNTP_DEFAULT_CONFIG("pool.ntp.org");
-    sntp_cfg.start = false;
-    ESP_ERROR_CHECK(esp_netif_sntp_init(&sntp_cfg));
-}
 
 void app_main(void)
 {
@@ -182,7 +175,8 @@ void app_main(void)
 
     ESP_LOGI(TAG, "WiFi SSID: %s", CONFIG_NODE_WIFI_SSID);
     wifi_init_sta();
-    time_sync_start();
+    node_time_init();
+    node_time_start();
     mqtt_start();
 
     reading_queue = xQueueCreate(5, sizeof(reading_t));
