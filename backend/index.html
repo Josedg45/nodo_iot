@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>nodo_iot</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 900px; margin: 40px auto; padding: 0 16px; }
+    #current { font-size: 3rem; font-weight: 600; }
+    #updated { color: #666; margin-bottom: 24px; }
+  </style>
+</head>
+<body>
+  <h1>esp32-01</h1>
+  <div id="current">--</div>
+  <div id="updated">Waiting for data...</div>
+  <canvas id="chart"></canvas>
+  <script>
+    const chart = new Chart(document.getElementById("chart"), {
+      type: "line",
+      data: { labels: [], datasets: [{ label: "Temperature (°C)", data: [], borderColor: "#d9480f", tension: 0.2 }] },
+      options: { animation: false }
+    });
+
+    async function refresh() {
+      const updated = document.getElementById("updated");
+      try {
+        const response = await fetch("/readings?limit=60");
+        if (!response.ok) throw new Error(response.status);
+        const readings = (await response.json())
+          .filter(r => r.device === "esp32-01" && r.ts > 1700000000)
+          .reverse();
+        if (readings.length === 0) return;
+
+        chart.data.labels = readings.map(r => new Date(r.ts * 1000).toLocaleTimeString());
+        chart.data.datasets[0].data = readings.map(r => r.temperature_c);
+        chart.update();
+
+        const last = readings[readings.length - 1];
+        const age = Math.max(0, Math.round(Date.now() / 1000 - last.ts));
+        document.getElementById("current").textContent = last.temperature_c.toFixed(1) + " °C";
+        updated.textContent = "Last reading " + age + " s ago";
+      } catch (error) {
+        updated.textContent = "API not available";
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 5000);
+  </script>
+</body>
+</html>
