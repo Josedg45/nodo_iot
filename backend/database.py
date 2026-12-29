@@ -14,8 +14,8 @@ CREATE TABLE IF NOT EXISTS readings (
 )
 """
 
-def connect():
-    conn = sqlite3.connect(DB_FILE)
+def connect(path=DB_FILE):
+    conn = sqlite3.connect(path)
     conn.execute(CREATE_TABLE)
     return conn
 
