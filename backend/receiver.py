@@ -1,6 +1,6 @@
 import paho.mqtt.client as mqtt
 import json
-
+import database
 
 BROKER = "localhost"
 TOPIC = "home/+/readings"
@@ -18,7 +18,20 @@ def on_message(client, userdata, msg):
         print(f"Failed to decode JSON: {msg.payload}")
         return
     device_id = msg.topic.split("/")[1]
-    print(f"Device ID: {device_id}, Boot Count: {data['boot']}, Sequence: {data['seq']}, Temperature: {data['temperature_c']}")
+    
+    try:
+        is_new = database.save_reading(conn, device_id, data)
+    except KeyError as error:
+        print(f"Missing field {error}: {data}")
+        return
+
+    if is_new:
+        print(f"[{device_id}] Saved boot={data['boot']} seq={data['seq']}")
+    else:
+        print(f"[{device_id}] Duplicate ignored boot={data['boot']} seq={data['seq']}")
+
+
+conn = database.connect()
 
 client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2)
 client.on_connect = on_connect
