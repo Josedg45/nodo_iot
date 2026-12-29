@@ -23,7 +23,7 @@ static void mqtt_event_handler(void *arg, esp_event_base_t event_base, int32_t e
             ESP_LOGI(TAG, "MQTT message published");
             break;
         case MQTT_EVENT_DELETED:
-            ESP_LOGI(TAG, "Message expired before delivery");
+            ESP_LOGW(TAG, "Message expired before delivery");
             break;
         default:
             ESP_LOGI(TAG, "MQTT event id: %ld", event_id);

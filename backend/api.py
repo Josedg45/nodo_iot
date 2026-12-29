@@ -1,6 +1,6 @@
-from fastapi import FastAPI,Query
-import database
+from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
+import database
 
 app = FastAPI(title="nodo_iot API")
 
@@ -13,6 +13,6 @@ def read_readings(limit: int = Query(20, ge=1, le=500)):
         conn.close()
 
 
-@app.get("/read_dashboard")
-def read_dashboard(limit: int = Query(20, ge=1, le=500)):
+@app.get("/")
+def read_dashboard():
     return FileResponse("index.html")

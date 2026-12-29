@@ -8,6 +8,6 @@ menu "Node settings"
         default "YourPassword"
     config NODE_MQTT_URI
         string "MQTT Broker URI"
-        default "mqtt://broker.hivemq.com"
+        default "mqtt://192.168.1.10:1883"
 
 endmenu

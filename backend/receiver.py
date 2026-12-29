@@ -17,12 +17,13 @@ def on_message(client, userdata, msg):
     except ValueError:
         print(f"Failed to decode JSON: {msg.payload}")
         return
+
     device_id = msg.topic.split("/")[1]
-    
+
     try:
-        is_new = database.save_reading(conn, device_id, data)
-    except KeyError as error:
-        print(f"Missing field {error}: {data}")
+        is_new = database.save_reading(userdata, device_id, data)
+    except (KeyError, TypeError) as error:
+        print(f"Invalid reading ({error!r}): {data}")
         return
 
     if is_new:
@@ -31,13 +32,19 @@ def on_message(client, userdata, msg):
         print(f"[{device_id}] Duplicate ignored boot={data['boot']} seq={data['seq']}")
 
 
-conn = database.connect()
+def main():
+    conn = database.connect()
 
-client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
-                    client_id="backend",
-                    clean_session=False,)
-client.on_connect = on_connect
-client.on_message = on_message
+    client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2,
+                         client_id="backend",
+                         clean_session=False,
+                         userdata=conn)
+    client.on_connect = on_connect
+    client.on_message = on_message
 
-client.connect(BROKER, 1883)
-client.loop_forever()
+    client.connect(BROKER, 1883)
+    client.loop_forever()
+
+
+if __name__ == "__main__":
+    main()
